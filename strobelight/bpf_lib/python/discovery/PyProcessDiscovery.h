@@ -63,6 +63,8 @@ class PyProcessDiscovery : public facebook::strobelight::IPyProcessDiscovery {
   }
 
  private:
+  friend class PyProcessDiscoveryRelocationTest;
+
   mutable std::shared_mutex pythonPidsMutex_;
   std::set<pid_t> pythonPids_;
 

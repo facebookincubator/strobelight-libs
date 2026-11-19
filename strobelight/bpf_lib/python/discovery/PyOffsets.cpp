@@ -9,6 +9,10 @@ std::ostream& operator<<(std::ostream& os, const OffsetConfig& offsets) {
   os << "OffsetConfig:";
   os << "\n\t OffsetConfig.PyObject_type : " << offsets.PyObject_type
      << "\n\t OffsetConfig.PyTypeObject_name : " << offsets.PyTypeObject_name
+     << "\n\t OffsetConfig.PyTypeObject_dealloc : "
+     << offsets.PyTypeObject_dealloc
+     << "\n\t OffsetConfig.PyJitExecutable_code : "
+     << offsets.PyJitExecutable_code
      << "\n\t OffsetConfig.PyThreadState_frame : "
      << offsets.PyThreadState_frame
      << "\n\t OffsetConfig.PyThreadState_cframe : "

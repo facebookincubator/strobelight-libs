@@ -22,6 +22,11 @@ struct PyPidData {
   uintptr_t tls_key_addr; // virtual address of autoTLSkey for pthreads TLS
   uintptr_t gil_locked_addr; // virtual address of gil_locked
   uintptr_t gil_last_holder_addr; // virtual address of gil_last_holder
+#ifdef __cplusplus
+  uintptr_t jit_executable_dealloc_addr{};
+#else
+  uintptr_t jit_executable_dealloc_addr;
+#endif
 };
 
 #endif

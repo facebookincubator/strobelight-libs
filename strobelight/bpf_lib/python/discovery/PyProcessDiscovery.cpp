@@ -34,6 +34,8 @@ namespace facebook::strobelight::bpf_lib::python {
 
 static const std::string kPyRuntimeSymbolName("_PyRuntime");
 static const std::string kPySysImplCacheTagSymbolName("_PySys_ImplCacheTag");
+static const std::string kJitExecutableDeallocSymbolName(
+    "PyUnstable_JITExecutable_Dealloc");
 
 static const std::string kAutoTLSKeySymbolName("autoTLSKey");
 static const std::string kGilLockedSymbolName("gil_locked");
@@ -47,6 +49,7 @@ static const std::unordered_set<std::string> kPythonSymbolNames = [] {
   std::unordered_set<std::string> pySymbolNames = {
       kPyRuntimeSymbolName,
       kPySysImplCacheTagSymbolName,
+      kJitExecutableDeallocSymbolName,
       kAutoTLSKeySymbolName,
       kGilLockedSymbolName,
       kGilLastHolderSymbolName,
@@ -584,6 +587,11 @@ PyProcessDiscovery::getPyModuleInfo(
 
     PyPidData data = {};
     data.offsets = resolved.offsets;
+    if (auto it = pySymbols.find(kJitExecutableDeallocSymbolName);
+        it != pySymbols.end()) {
+      data.jit_executable_dealloc_addr =
+          getElfSymbolAddress(elf, elfPath, it->second);
+    }
     if (data.offsets.PyVersion_major == 3 &&
         data.offsets.PyVersion_minor >= 7) {
       data.py_runtime_addr = pyRuntimeAddr;
@@ -849,6 +857,10 @@ PyPidData PyProcessDiscovery::computePyPidData(
     uintptr_t baseLoadAddr,
     uintptr_t exePyRuntimeAddr) {
   PyPidData pidData = pyBinaryInfo.pidData;
+  if (pyBinaryInfo.elfType == ET_DYN &&
+      pidData.jit_executable_dealloc_addr != 0) {
+    pidData.jit_executable_dealloc_addr += baseLoadAddr;
+  }
 
   // A Python runtime and all of its symbols normally live in a single
   // module - either a shared library (e.g. libPython*.so) for most

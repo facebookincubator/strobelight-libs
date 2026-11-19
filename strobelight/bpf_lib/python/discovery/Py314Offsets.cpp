@@ -44,6 +44,8 @@ extern const OffsetConfig kPy314OffsetConfig = [] {
   OffsetConfig config;
   config.PyObject_type = 8; // offsetof(PyObject, ob_type)
   config.PyTypeObject_name = 24; // offsetof(PyTypeObject, tp_name)
+  config.PyTypeObject_dealloc = 48;
+  config.PyJitExecutable_code = 16;
 
   // Python 3.13+: current_frame is directly in PyThreadState (no cframe)
   config.PyThreadState_current_frame =

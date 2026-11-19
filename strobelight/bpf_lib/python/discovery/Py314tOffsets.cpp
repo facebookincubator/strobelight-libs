@@ -46,6 +46,8 @@ extern const OffsetConfig kPy314tOffsetConfig = [] {
   config.PyObject_type =
       24; // offsetof(PyObject, ob_type) - shifted by free-threading fields
   config.PyTypeObject_name = 40; // offsetof(PyTypeObject, tp_name)
+  config.PyTypeObject_dealloc = 64;
+  config.PyJitExecutable_code = 32;
 
   // Python 3.13+: current_frame is directly in PyThreadState (no cframe)
   config.PyThreadState_current_frame =

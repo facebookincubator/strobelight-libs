@@ -36,6 +36,8 @@ OffsetResolver::OffsetResolver()
   symbolNameToInfo_ = {
       BPF_LIB_REQUIRED_SYMBOL(PyObject_type),
       BPF_LIB_REQUIRED_SYMBOL(PyTypeObject_name),
+      BPF_LIB_OPTIONAL_SYMBOL(PyTypeObject_dealloc),
+      BPF_LIB_OPTIONAL_SYMBOL(PyJitExecutable_code),
       BPF_LIB_REQUIRED_SYMBOL(PyThreadState_frame),
       BPF_LIB_REQUIRED_SYMBOL(PyThreadState_thread),
       BPF_LIB_OPTIONAL_SYMBOL(PyThreadState_cframe),
@@ -192,7 +194,19 @@ bool OffsetResolver::allProcessOffsetsFound() const {
 
 OffsetResolution OffsetResolver::resolveOffsets(bool forceHeaderOffsets) const {
   if (allProcessOffsetsFound() && !forceHeaderOffsets) {
-    return {processOffsets_, OffsetResolutionStrategy::Process};
+    OffsetConfig offsets = processOffsets_;
+    if (headerOffsetsFound_ &&
+        offsets.PyVersion_major == headerOffsets_.PyVersion_major &&
+        offsets.PyVersion_minor == headerOffsets_.PyVersion_minor &&
+        offsets.PyObject_type == headerOffsets_.PyObject_type) {
+      if (offsets.PyTypeObject_dealloc == BPF_LIB_DEFAULT_FIELD_OFFSET) {
+        offsets.PyTypeObject_dealloc = headerOffsets_.PyTypeObject_dealloc;
+      }
+      if (offsets.PyJitExecutable_code == BPF_LIB_DEFAULT_FIELD_OFFSET) {
+        offsets.PyJitExecutable_code = headerOffsets_.PyJitExecutable_code;
+      }
+    }
+    return {offsets, OffsetResolutionStrategy::Process};
   }
   return {headerOffsets_, OffsetResolutionStrategy::Headers};
 }

@@ -13,6 +13,8 @@ struct OffsetConfig {
   OffsetConfig()
       : PyObject_type(BPF_LIB_DEFAULT_FIELD_OFFSET),
         PyTypeObject_name(BPF_LIB_DEFAULT_FIELD_OFFSET),
+        PyTypeObject_dealloc(BPF_LIB_DEFAULT_FIELD_OFFSET),
+        PyJitExecutable_code(BPF_LIB_DEFAULT_FIELD_OFFSET),
         PyThreadState_frame(BPF_LIB_DEFAULT_FIELD_OFFSET),
         PyThreadState_cframe(BPF_LIB_DEFAULT_FIELD_OFFSET),
         PyThreadState_current_frame(BPF_LIB_DEFAULT_FIELD_OFFSET),
@@ -61,6 +63,8 @@ typedef struct {
   // Also update the tests in PyPerfOffsetResolverTest.cpp.
   uintptr_t PyObject_type;
   uintptr_t PyTypeObject_name;
+  uintptr_t PyTypeObject_dealloc;
+  uintptr_t PyJitExecutable_code;
   uintptr_t PyThreadState_frame;
   uintptr_t PyThreadState_cframe;
   uintptr_t PyThreadState_current_frame; // For Python 3.13+ (direct, no cframe)

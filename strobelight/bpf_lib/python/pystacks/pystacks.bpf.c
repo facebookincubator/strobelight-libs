@@ -16,6 +16,7 @@
 #include "strobelight/bpf_lib/common/task_helpers.bpf.h"
 #include "strobelight/bpf_lib/include/binary_id.h"
 
+#include "strobelight/bpf_lib/python/pystacks/frame_code.bpf.h"
 #include "strobelight/bpf_lib/python/pystacks/pystacks.bpf.h"
 
 #include "strobelight/bpf_lib/python/include/PyPidData.h"
@@ -83,6 +84,7 @@ struct {
 
 struct sample_state_t {
   OffsetConfig offsets;
+  uintptr_t jit_executable_dealloc_addr;
   uint64_t cur_cpu;
   void* frame_ptr;
   char long_file_name[BPF_LIB_FILE_NAME_TRYGET];
@@ -405,42 +407,6 @@ static __always_inline void get_names(
   }
 }
 
-// Get the PyCodeObject from the frame pointer
-static __always_inline void* get_code_ptr(
-    void* frame_ptr,
-    const OffsetConfig* const offsets,
-    struct task_struct* task) {
-  long result = 0;
-  void* code_ptr = NULL;
-  if (offsets->PyVersion_major >= 3 && offsets->PyVersion_minor >= 11) {
-    result = bpf_probe_read_user_task(
-        &code_ptr,
-        sizeof(void*),
-        (char*)frame_ptr + offsets->PyInterpreterFrame_code,
-        task);
-
-    // Python 3.11+ tagged pointer handling:
-    // In Python 3.11+, f_executable (formerly f_code) uses _PyStackRef which
-    // can be a tagged pointer (low bit set). Entry frames are already filtered
-    // out by get_entry_frame_owner() before this function is called. In
-    // Python 3.14t (free-threaded builds), ALL valid code object pointers are
-    // tagged, so we must clear the low bit to recover the real pointer.
-    if (result == 0 && ((uintptr_t)code_ptr & 1)) {
-      code_ptr = (void*)((uintptr_t)code_ptr & ~1ULL);
-    }
-  } else {
-    result = bpf_probe_read_user_task(
-        &code_ptr,
-        sizeof(void*),
-        (char*)frame_ptr + offsets->PyFrameObject_code,
-        task);
-  }
-  if (result != 0) {
-    code_ptr = NULL;
-  }
-  return code_ptr;
-}
-
 static __always_inline int get_interpreter_entry_frame_owner(
     const OffsetConfig* const offsets) {
   const int major = offsets->PyVersion_major;
@@ -563,11 +529,9 @@ __noinline bool pystacks_get_frame_data(int pid) {
     return ret_code == 0;
   }
 
-  void* code_ptr = get_code_ptr(state->frame_ptr, offsets, task);
+  void* code_ptr = pystacks_get_frame_code(
+      state->frame_ptr, offsets, state->jit_executable_dealloc_addr, task);
 
-  // Skip frames with invalid code pointers (e.g., tagged pointers in Python
-  // 3.11+ where f_executable has the low bit set). See get_code_ptr() for
-  // details on tagged pointer detection.
   if (!code_ptr) {
     state->skip_symbol = true;
 
@@ -671,7 +635,8 @@ static __always_inline void read_leaf_frame(
   void* frame_ptr =
       (offsets->PyVersion_major >= 3 && offsets->PyVersion_minor >= 10) ? pt2
                                                                         : pt1;
-  void* code_ptr = get_code_ptr(frame_ptr, &state->offsets, task);
+  void* code_ptr = pystacks_get_frame_code(
+      frame_ptr, &state->offsets, state->jit_executable_dealloc_addr, task);
 
   /*
   *** Problem ***
@@ -988,6 +953,7 @@ static __always_inline int pystacks_read_stacks_task(
   BPF_LIB_GET_STATE();
 
   state->offsets = pid_data->offsets;
+  state->jit_executable_dealloc_addr = pid_data->jit_executable_dealloc_addr;
   state->cur_cpu = bpf_get_smp_processor_id();
 
   // Get pointer of global PyThreadState, which should belong to the Thread

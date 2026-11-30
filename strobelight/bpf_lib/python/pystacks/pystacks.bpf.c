@@ -758,6 +758,16 @@ static __always_inline void* get_thread_state(
   // the value in the thread-local storage. This relies on pthread
   // implementation: https://fburl.com/j2u1fvs8
 
+  int tss_initialized = 0;
+  long init_result = bpf_probe_read_user_task(
+      &tss_initialized,
+      sizeof(tss_initialized),
+      (void*)(pid_data->tls_key_addr - sizeof(tss_initialized)),
+      task);
+  if (init_result != 0 || tss_initialized == 0) {
+    return NULL;
+  }
+
   // read TLS key
   uint32_t key = 0;
   long result = bpf_probe_read_user_task(

@@ -73,17 +73,24 @@ bool getCgroupNames(
     const std::string_view& cg_line,
     vector<std::string_view>& subsystems,
     vector<std::string_view>& cg_names) {
-  std::vector<std::string_view> cgroupDetails;
-  tokenize(cg_line, ":", cgroupDetails);
-
-  if (cgroupDetails.size() < 3) {
+  size_t firstColon = cg_line.find(':');
+  if (firstColon == std::string_view::npos) {
+    return false;
+  }
+  size_t secondColon = cg_line.find(':', firstColon + 1);
+  if (secondColon == std::string_view::npos) {
     return false;
   }
 
-  std::string_view& subsystemStr = cgroupDetails[1];
-  std::string_view& mountpoint = cgroupDetails[2];
+  std::string_view subsystemStr =
+      cg_line.substr(firstColon + 1, secondColon - firstColon - 1);
+  std::string_view mountpoint = cg_line.substr(secondColon + 1);
 
-  tokenize(subsystemStr, ",", subsystems);
+  if (subsystemStr.empty()) {
+    subsystems.emplace_back("unified");
+  } else {
+    tokenize(subsystemStr, ",", subsystems);
+  }
 
   for (const auto& subs : subsystems) {
     (void)subs;
@@ -105,7 +112,8 @@ bool populateCgMap(
    * skipping "net_cls", "freezer", "devices" and "cpu" for now as we don't use
    * those in prod.
    */
-  vector<string> cgSubsystems = {"memory", "cpuset", "cpuacct", "blkio"};
+  vector<string> cgSubsystems = {
+      "memory", "cpuset", "cpuacct", "blkio", "unified"};
   string colName;
   bool whitelisted;
   for (size_t i = 0; i < subsystems.size(); i++) {

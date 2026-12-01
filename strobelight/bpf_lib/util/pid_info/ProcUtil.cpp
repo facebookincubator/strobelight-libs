@@ -59,12 +59,13 @@ bool tokenizeKv(
     return false;
   }
 
-  std::vector<std::string_view> kv;
   for (auto kvPair : pairs) {
-    if (tokenize(kvPair, kvDelimiter, kv) && kv.size() == 2) {
-      destination[kv[0]] = kv[1];
+    auto pos = kvPair.find(kvDelimiter);
+    if (pos == std::string_view::npos) {
+      continue;
     }
-    kv.clear();
+    destination[kvPair.substr(0, pos)] =
+        kvPair.substr(pos + kvDelimiter.size());
   }
   return destination.size() > 0;
 }
